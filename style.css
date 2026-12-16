@@ -18,7 +18,7 @@ header .wrap{height:72px;gap:24px}
 .mark{width:34px;height:34px;gap:3px;padding-bottom:8px}
 .mark i{width:4px;height:10px;background:currentColor;border-radius:3px}
 .mark i:nth-child(2){height:19px}.mark i:nth-child(3){height:14px}
-.head-note,.return span,footer,.footnote,.panel-head p,.ptitle small,.empty,.entry p,dialog p{color:var(--muted)}
+.head-note,.return span,footer,.panel-head p,.ptitle small,.empty,.entry p,dialog p{color:var(--muted)}
 .head-note{gap:7px;font-size:13px}
 header button{border-left:1px solid var(--line);padding-left:24px;min-height:24px}
 .title,.trend-head,.panel-head,footer,.return,.dialoghead,.scorebox{justify-content:space-between}
@@ -97,7 +97,7 @@ h2{font-size:22px;letter-spacing:-.04em;line-height:1.25;font-weight:680}
 .badge,.status{display:inline-block;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:560;line-height:1.25;white-space:nowrap;background:var(--tint);color:var(--color)}
 .index .badge{min-width:115px}
 .muted{color:#82928e}.cell small{display:none}
-.footnote{padding:17px var(--pad);border-top:1px solid var(--line);font-size:12.5px}
+.trow:last-child,.pline:last-child{border-radius:0 0 var(--radius) var(--radius)}
 .more{margin-top:22px;padding:24px var(--pad)}
 .more dl{padding-top:20px}
 dl{display:grid;grid-template-columns:repeat(6,1fr);gap:25px 0}
@@ -236,7 +236,6 @@ body:has(dialog[open]){overflow:hidden}
  .cell{font-size:14px}
  .cell small{display:flex;align-items:flex-end;min-height:26px;font-size:10.5px;color:var(--muted);font-weight:450;line-height:1.2;margin-bottom:4px}
  .c3,.c4{display:block}.c4{grid-column:5/7}
- .footnote{font-size:12px}
  footer{flex-direction:column;align-items:flex-start;gap:6px;font-size:11px;padding:18px 0 25px}
  .more{margin-top:14px;padding:18px var(--pad)}.more dl{padding-top:14px}
  dt{font-size:11px;min-height:32px;display:flex;align-items:flex-end}dd{font-size:22px}dl div{padding:0 8px}
