@@ -1,4 +1,4 @@
-import {aggregate,day,offset} from './metrics.js';
+import {aggregate,day,offset,checkBaseline} from './metrics.js?v=3';
 const $=s=>document.querySelector(s);
 const app=$('#app'), modal=$('#modal');
 const escape=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,8 +17,14 @@ const paths={
   pr:'M6 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M6 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M18 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M6 8v8M18 16v-6q0-4-4-4h-2m3-3-3 3 3 3'
 };
 const icon=(name,size=16)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
-const bands={high:'Выше среднего',mid:'Средняя',low:'Ниже среднего',none:'Без событий'};
-const short={high:'Выше',mid:'Средняя',low:'Ниже',none:'Без событий'};
+const bands={high:'Выше эталона',mid:'На уровне',low:'Ниже эталона',none:'Без событий'};
+const short={high:'Выше',mid:'На уровне',low:'Ниже',none:'Без событий'};
+const rate=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
+function referenceDates(){
+  const {from:a,to:b}=data.baseline;
+  const startYear=a.slice(0,4)===b.slice(0,4)?'':' '+a.slice(0,4);
+  return date(a)+startYear+' — '+date(b)+' '+b.slice(0,4);
+}
 const badge=w=>`<span class="badge ${w.band}">${bands[w.band]}</span>`;
 const avatar=name=>`<span aria-hidden="true" class="avatar a${[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%6}">${escape(name.slice(0,2).toUpperCase())}</span>`;
 let data,from,to,last,result,filter='all',selected=null,mode='prs',preset='month',revision=0;
@@ -44,7 +50,7 @@ async function start(){
   app.innerHTML='<div class="entry" role="status">Открываем отчёт…</div>';
   let bytes;
   try{
-    const r=await fetch('./data.enc',{cache:'no-store',credentials:'omit',redirect:'error'});
+    const r=await fetch('./data.enc?v=3',{cache:'no-store',credentials:'omit',redirect:'error'});
     if(!r.ok)throw Error();
     bytes=new Uint8Array(await r.arrayBuffer());
   }catch{
@@ -62,6 +68,8 @@ async function start(){
     if(rev===revision)locked('Ключ не подошёл. Запросите у владельца актуальную ссылку.');
     return;
   }
+  try{ checkBaseline(data.baseline) }
+  catch{ return locked('Данные обновляются. Перезагрузите страницу через минуту.') }
   last=day(data.asOf);
   changePeriod(last.slice(0,7)+'-01',last,'month');
 }
@@ -105,14 +113,14 @@ function table(){
   const visible=result.team.filter(w=>filter==='all'||w.band===filter);
   const filters=['all',...Object.keys(bands)].map(k=>{
     const count=result.team.filter(w=>k==='all'||w.band===k).length;
-    return count?`<button data-filter="${k}" aria-pressed="${k===filter}">${k!=='all'?`<i class="dot ${k}"></i>`:''}${k==='all'?'Все':short[k]} <b>${count}</b></button>`:'';
+    return `<button data-filter="${k}" aria-pressed="${k===filter}" ${count?'':'disabled'}>${k!=='all'?`<i class="dot ${k}"></i>`:''}${k==='all'?'Все':short[k]} <b>${count}</b></button>`;
   }).join('');
   const row=w=>`<button class="trow" data-who="${escape(w.name)}">
     <span class="name">${avatar(w.name)}<strong>${escape(w.name)}</strong></span>
     <span class="index ${w.band}"><b>${num(w.score)}</b><span class="track"><i style="width:${w.score||0}%"></i></span>${badge(w)}</span>
     ${[[w.days.size,'Активных дней'],[w.prs.length,'Создано PR'],[w.reviews.length,'Проверок'],[w.stats.merged,'Принято'],[w.stats.open,'Открыто'],[w.stats.edits,'На правки'],[w.stats.mean,'Строк / PR']].map(([n,label],i)=>`<span class="cell c${i} ${!n?'muted':''}"><small>${label}</small>${num(n)}</span>`).join('')}
     ${icon('right')}</button>`;
-  return `<section class="panel"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active===0?'За этот период нет событий.':result.active===1?'Один активный участник · индекс 50':'50 — середина команды. В расчёт входят дни активности, PR и ревью.'}</p></div><div class="filters">${filters}</div></div>
+  return `<section class="panel"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active?'Эталон за 90 дней · '+referenceDates()+' · центр шкалы 50':'За этот период нет событий.'}</p></div><div class="filters">${filters}</div></div>
     <div class="thead"><span>Разработчик</span><button data-action="help">Индекс активности ${icon('sort',14)} ${icon('info',15)}</button><span>Активных<br>дней</span><span>Создано<br>PR</span><span>Проверок<br>чужих PR</span><span>Принято</span><span>Открыто</span><span>На<br>правки</span><span>Строк<br>на PR</span><span></span></div>
     ${visible.map(row).join('')||'<p class="empty">За этот период нет событий.</p>'}
     </section>`;
@@ -153,8 +161,10 @@ function detail(w) {
     <div class="title"><h1>${avatar(w.name)}${escape(w.name)}</h1>${toolbar()}</div>
     <section class="person">
       <div class="scorebox"><div><div class="over">Индекс активности</div><strong>${num(w.score)}</strong>${badge(w)}</div>
-      <div class="formula">${w.raw?`<strong>2 × ${w.days.size} + ${w.events} = ${w.raw}</strong><p>Дни активности × 2 + события с лимитом 4 в день</p>
-        <p>Ранг по возрастанию ${num(w.rank)} из ${result.active} · индекс ${num(w.score)}</p>`:'Нет событий за период.'}</div>
+      <div class="formula">${w.raw?`<strong>${rate(w.weekly)} ${Number.isInteger(w.weekly)?plural(w.weekly,'балл','балла','баллов'):'балла'} в неделю</strong>
+        <p>Баллы за период · 2 × ${w.days.size} + ${w.events} = ${w.raw}</p>
+        <p>Темп за неделю · ${w.raw} × 7 / ${result.daily.size} = ${rate(w.weekly)}</p>
+        <p>Эталон · ${referenceDates()} · p = ${rate(w.quantile*100)} %</p>`:'Нет событий за период.'}</div>
         <button data-action="help">${icon('info')}Как считаем</button>
       </div>
       ${facts([['Активных дней',w.days.size],['Создано PR',s.total],['Проверок',w.reviews.length],['Принято',s.merged],['Открыто',s.open],['Без слияния',s.closed],
@@ -195,11 +205,12 @@ function help(){
    <h3>1. Баллы за каждый день</h3>
    <div class="equation">2 балла за активный день + до 4 баллов за события</div>
    <p>За каждый созданный PR и каждую проверку чужого PR начисляем по 1 баллу. Если участник проверил один и тот же PR несколько раз за день, засчитываем одну проверку.</p>
-   <h3>2. Сравнение внутри команды</h3>
-   <p>Суммируем баллы за период и присваиваем активным участникам ранги по возрастанию суммы. При равенстве баллов присваиваем средний ранг.</p>
-   <div class="equation">p = (ранг − 0,5) / число активных<br>Индекс = 50 + 15 × Φ⁻¹(p)</div>
-   <p>Φ⁻¹(p) — квантиль стандартного нормального распределения. Индекс округляем до целого в диапазоне от 0 до 100.</p>
-   <div class="legend"><span class="badge low">0–40 · Ниже</span><span class="badge mid">41–59 · Средняя</span><span class="badge high">60–100 · Выше</span></div>
+   <h3>2. Сравнение с эталоном за 90 дней</h3>
+   <p><b>${referenceDates()}</b> · ${num(data.baseline.size)} недельных результатов. Для каждого участника учли все отрезки из семи дней подряд, в которых у него были события. Эталон фиксирован для всех периодов и составов команды.</p>
+   <div class="equation">Темп = баллы × 7 / календарные дни периода<br>Индекс = 50 + 15 × Φ⁻¹(p)</div>
+   <p>Для каждого темпа в эталоне p — доля результатов ниже него плюс половина доли равных. Между соседними значениями используем линейную интерполяцию.</p>
+   <p>Φ⁻¹(p) — квантиль стандартного нормального распределения. Округляем индекс до целого в диапазоне от 0 до 100.</p>
+   <div class="legend"><span class="badge low">0–40 · Ниже</span><span class="badge mid">41–59 · На уровне</span><span class="badge high">60–100 · Выше</span></div>
    <h3>3. Показатели PR</h3>
    <p>PR учитываем по дате создания, проверки — по дате отправки ревью. Статус и размер PR фиксируем на момент выгрузки.</p>
    <p><b>Принято</b> — PR со слиянием. <b>На правки</b> — PR, по которым хотя бы раз запросили изменения. <b>Переоткрыто</b> — число PR, которые открыли повторно.</p>

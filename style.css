@@ -69,6 +69,7 @@ h2{font-size:22px;letter-spacing:-.04em;line-height:1.25;font-weight:680}
 .panel-head p{margin-top:6px;font-size:13px}
 .filters{background:#f1f5f3;gap:1px}
 .filters button{gap:6px;font-size:12.5px;height:32px;padding:0 11px}
+.filters button:disabled{opacity:.75;cursor:default}
 .filters b,.tabs b{font-weight:540;color:#6b7c78;font-size:.94em}
 .filters .dot{height:7px;width:7px;background:var(--tone)}
 .high{--tone:#0b9375;--color:#05644e;--tint:#ddf6eb}
@@ -90,7 +91,7 @@ h2{font-size:22px;letter-spacing:-.04em;line-height:1.25;font-weight:680}
 .avatar{width:35px;height:35px;display:inline-grid;place-items:center;font-size:12px;font-weight:660;border-radius:50%;flex-shrink:0;letter-spacing:-.02em}
 .a0{background:#d8eae7;color:#176056}.a1{background:#fbe6d6;color:#8d5033}.a2{background:#e5e1fb;color:#574898}.a3{background:#def2ce;color:#42662f}.a4{background:#dfeaf7;color:#34598b}.a5{background:#f7e2eb;color:#873d5e}
 .index{gap:12px;margin-right:10px}
-.index b{font-size:21px;letter-spacing:-.04em;font-weight:660;min-width:28px;text-align:left}
+.index b{font-size:21px;letter-spacing:-.04em;font-weight:660;min-width:39px;text-align:left}
 .track{flex:1;position:relative;height:9px;border-radius:10px;background:#eaf0ed}
 .track i{display:block;border-radius:inherit;background:var(--tone);height:100%}
 .track:after{content:"";position:absolute;width:1px;left:50%;top:-3px;bottom:-3px;background:#5f726d99;box-shadow:0 0 0 1px #ffffff7a}

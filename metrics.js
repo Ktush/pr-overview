@@ -10,9 +10,8 @@ function cdf(z) {
     (0.31938153+t*(-0.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));
   return z < 0 ? q : 1-q;
 }
-export function indexFor(rank, count) {
-  if (!count) return null;
-  const quantile = (rank-0.5)/count;
+export function indexFor(quantile) {
+  if (quantile==null) return null;
   let low=-6, high=6;
   for (let i=0;i<30;i++) {
     const mid=(low+high)/2;
@@ -20,6 +19,30 @@ export function indexFor(rank, count) {
     else high=mid;
   }
   return Math.max(0,Math.min(100,Math.round(50+15*(low+high)/2)));
+}
+export function checkBaseline(ref) {
+  if(ref?.version!==1 || offset(ref.from,89)!==ref.to ||
+     !Array.isArray(ref.counts) || ref.counts.length!==43 ||
+     !ref.counts.every(n=>Number.isSafeInteger(n) && n>=0) ||
+     ref.counts[0]!==0 || !ref.size || ref.counts.reduce((a,b)=>a+b,0)!==ref.size)
+    throw Error('Invalid 90-day reference');
+}
+// Each observed weekly total maps to its historical mid-percentile.
+// For fractional totals interpolate between observations, bounded by 0 and 42.
+export function percentile(weekly,ref) {
+  if(!weekly)return null;
+  let lower=0, left=0, p=0;
+  for(let points=1;points<ref.counts.length;points++){
+    const n=ref.counts[points];
+    if(!n)continue;
+    const q=(lower+n/2)/ref.size;
+    if(weekly===points)return q;
+    if(weekly<points)return p+(q-p)*(weekly-left)/(points-left);
+    left=points;
+    p=q;
+    lower+=n;
+  }
+  return left===42?p:p+(1-p)*(weekly-left)/(42-left);
 }
 export function totals(prs, asOf) {
   const lines=prs.map(p=>p.added+p.removed).sort((a,b)=>a-b);
@@ -36,7 +59,7 @@ export function totals(prs, asOf) {
     median:lines.length?(lines.length%2?lines[half]:(lines[half]+lines[half-1])/2):null
   };
 }
-export function aggregate(data, from, to) {
+export function activity(data, from, to) {
   const people=new Map(), daily=new Map(), created=[];
   for(let d=from;d<=to;d=offset(d,1)) daily.set(d,0);
   function person(name) {
@@ -85,17 +108,16 @@ export function aggregate(data, from, to) {
   }
   team.sort((a,b)=>b.raw-a.raw || a.name.localeCompare(b.name,'en'));
   const active=team.filter(w=>w.raw>0).length;
-  for(let i=0;i<team.length;){
-    let j=i+1;
-    while(j<team.length && team[j].raw===team[i].raw)j++;
-    const rank=active-(i+j-1)/2;
-    for(let k=i;k<j;k++) {
-      const who=team[k];
-      who.rank=who.raw ? rank : null;
-      who.score=who.raw ? indexFor(rank,active) : null;
-      who.band=!who.raw?'none':who.score>=60?'high':who.score<=40?'low':'mid';
-    }
-    i=j;
-  }
   return {team,active,daily,stats:totals(created,data.asOf)};
+}
+export function aggregate(data, from, to) {
+  checkBaseline(data.baseline);
+  const result=activity(data,from,to);
+  for(const who of result.team){
+    who.weekly=who.raw*7/result.daily.size;
+    who.quantile=percentile(who.weekly,data.baseline);
+    who.score=indexFor(who.quantile);
+    who.band=who.score==null?'none':who.score>=60?'high':who.score<=40?'low':'mid';
+  }
+  return result;
 }
