@@ -143,42 +143,57 @@ function summary(){
 function weekText(i){
   const {from:a,to:b,partial,score,active,people}=weeks[i];
   const personal=selected?people.get(selected):null;
-  const value=personal?personal.score:score;
+  const value=selected?(personal?.score??null):score;
   const info=value==null?'Нет событий':personal
     ?`${personal.prs} PR · ${personal.reviews} ${plural(personal.reviews,'проверка','проверки','проверок')}`
     :`${active} ${plural(active,'участник','участника','участников')}`;
   const label=dates(a,b);
-  return {value,info,label,partial};
+  return {value,teamScore:score,info,label,partial};
 }
 function weekReadout(i){
-  const {value,info,label,partial}=weekText(i);
-  return `<span class="week-detail"><b>${label}${partial?' · неполная неделя':''}</b><span>${info}</span></span>
-    <strong>${num(value)}</strong>`;
+  const {value,teamScore,info,label,partial}=weekText(i);
+  const week=`<span class="week-detail"><b>${label}${partial?' · неполная неделя':''}</b><span>${info}</span></span>`;
+  if(!selected)return week+`<strong>${num(value)}</strong>`;
+  return week+`<div class="week-values">
+    <span class="week-stat"><span>${escape(selected)}</span><strong>${num(value)}</strong></span>
+    <span class="week-stat team-stat"><span>Команда</span><strong>${num(teamScore)}</strong></span>
+  </div>`;
 }
 function weeklyChart(){
   const count=weeks.length;
   const series=weeks.map((_,i)=>weekText(i));
   const active=Math.max(0,series.findLastIndex(p=>p.value!=null));
   const x=i=>(i+.5)*1000/count;
-  const paths=[],fills=[];
-  for(let i=1;i<count;i++){
-    const a=series[i-1],b=series[i];
-    if(a.value==null||b.value==null)continue;
-    const line=`M${x(i-1)} ${100-a.value} L${x(i)} ${100-b.value}`;
-    fills.push(`${line} V100 H${x(i-1)} Z`);
-    paths.push(`<path d="${line}" vector-effect="non-scaling-stroke" ${a.partial||b.partial?'stroke-dasharray="5 5"':''}/>`);
+  const fills=[];
+  function linePaths(key){
+    const paths=[];
+    for(let i=1;i<count;i++){
+      const a=series[i-1],b=series[i];
+      if(a[key]==null||b[key]==null)continue;
+      const line=`M${x(i-1)} ${100-a[key]} L${x(i)} ${100-b[key]}`;
+      if(key==='value')fills.push(`${line} V100 H${x(i-1)} Z`);
+      const same=key==='teamScore'&&a.value===a.teamScore&&b.value===b.teamScore;
+      paths.push(`<path d="${line}" vector-effect="non-scaling-stroke" ${same?'stroke-width="5"':''} ${a.partial||b.partial?'stroke-dasharray="5 5"':''}/>`);
+    }
+    return paths.join('');
   }
+  const paths=linePaths('value');
+  const teamLine=selected?`<g fill="none" stroke="var(--team-ink)" stroke-width="2" stroke-linecap="round">${linePaths('teamScore')}</g>`:'';
   const ticks=[100,75,50,25,0].map(n=>`<span aria-hidden="true" class="week-level ${n===50?'center':''}" style="top:${100-n}%"><i>${n}</i></span>`).join('');
-  const controls=series.map(({value,label,info,partial},i)=>{
+  const controls=series.map(({value,teamScore,label,info,partial},i)=>{
     const shown=i===active;
+    const paired=selected&&teamScore!=null;
+    const same=paired&&value===teamScore;
+    const teamPoint=paired?`<span class="week-team-point${same?' coincident':''}" style="top:${100-teamScore}%"></span>`:'';
+    const below=paired&&teamScore>value&&value>20&&teamScore-value<25;
     const mark=value==null?'<span class="week-missing">—</span>':
-      `<span class="week-point" style="top:${100-value}%"><b>${num(value)}</b></span>`;
+      `<span class="week-point${below?' label-below':''}" style="top:${100-value}%"><b>${num(value)}</b></span>`;
     const skip=i!==count-1&&(i%3!==0||i>count-3);
-    const description=`${label}${partial?', неполная неделя':''}${value==null?'':', индекс '+num(value)}, ${info}`;
+    const description=`${label}${partial?', неполная неделя':''}${value==null?'':', индекс '+num(value)}, ${info}${selected?', индекс команды '+num(teamScore):''}`;
     return `<button class="week-cell ${partial?'partial':''}" data-week="${i}" role="radio" aria-checked="${shown}" tabindex="${shown?0:-1}" aria-label="${escape(description)}">
-      ${mark}<small class="${skip?'wide-tick':''}">${date(weeks[i].from)}</small></button>`;
+      ${teamPoint}${mark}<small class="${skip?'wide-tick':''}">${date(weeks[i].from)}</small></button>`;
   }).join('');
-  return `<section class="panel weekly" aria-labelledby="week-title">
+  return `<section class="panel weekly${selected?' with-team':''}" aria-labelledby="week-title">
     <div class="week-header">
       <div><h2 id="week-title">${selected?'Индекс по неделям':'Индекс команды по неделям'}</h2>
         <p>Последние 90 дней · ${dates(weeks[0].from,weeks.at(-1).to)}</p></div>
@@ -189,7 +204,8 @@ function weeklyChart(){
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="week-fill" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="#17a57d" stop-opacity=".23"/><stop offset="1" stop-color="#17a57d" stop-opacity=".015"/></linearGradient></defs>
         <path fill="url(#week-fill)" d="${fills.join(' ')}"/>
-        <g fill="none" stroke="#0c8a6a" stroke-width="2.5" stroke-linecap="round">${paths.join('')}</g>
+        ${teamLine}
+        <g fill="none" stroke="#0c8a6a" stroke-width="2.5" stroke-linecap="round">${paths}</g>
       </svg>
       <div class="week-controls" role="radiogroup" aria-labelledby="week-title">${controls}</div>
     </div>
@@ -324,6 +340,7 @@ function help(){
    <p>Стрелки показывают изменение индекса в пунктах. Сравниваем ${dates(from,to)} с периодом ${previousLabel()}. Прочерк означает, что в одном из периодов нет событий.</p>
    <p>Индекс команды — медиана индексов активных участников каждого периода. Сейчас в расчёте ${result.active}, в прошлом периоде — ${result.comparison.active}.</p>
    <p>График охватывает последние 90 дней выгрузки. Каждая точка показывает индекс за неделю с понедельника по воскресенье. Пунктир отмечает неполные недели, разрывы — недели без событий.</p>
+   <p>В карточке разработчика зелёная линия с кругами показывает его индекс. Фиолетовая линия с ромбами показывает медиану всей команды за те же недели.</p>
    <p>Полный месяц сравниваем с предыдущим месяцем, неполный — с теми же числами предыдущего месяца. Для остальных интервалов берём столько же дней перед началом периода.</p>
    <h3>4. Показатели PR</h3>
    <p>PR учитываем по дате создания, проверки — по дате отправки ревью. Статус и размер PR фиксируем на момент выгрузки.</p>

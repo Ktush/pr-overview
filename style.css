@@ -165,6 +165,43 @@ h1 .avatar{width:46px;height:46px;font-size:16px}
 .week-cell[aria-checked=true] .week-point b{font-size:13px;color:#016049;font-weight:720}
 .week-missing{bottom:4px;color:#79938b}
 .week-cell[aria-checked=true] .week-missing{color:#075640}
+.with-team{--team-ink:#7363bf}
+.with-team .week-plot{height:166px}
+.week-values,.week-stat{display:flex;align-items:center;gap:8px}
+.week-stat{min-width:0;padding:8px 12px;background:#e4f6ed;color:#075f4b;border-radius:11px;font-size:13px;font-weight:600}
+.week-stat::before,.week-team-point{content:"";width:8px;height:8px;background:#0b8868;border-radius:50%;flex:none}
+.week-stat span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:145px}
+.week-stat strong{font-size:21px;letter-spacing:-.035em;min-width:0;margin-left:4px;padding:0;background:none;color:inherit}
+.team-stat{color:#514395;background:#efedfc}
+.team-stat::before,.week-team-point{background:var(--team-ink);border-radius:1.5px;transform:rotate(45deg)}
+.week-team-point{position:absolute;left:50%;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1.5px white;pointer-events:none}
+.partial .week-team-point{border:2px solid var(--team-ink);background:white}
+.week-cell[aria-checked=true] .week-team-point{box-shadow:0 0 0 2px white,0 0 0 5px #7363bf26}
+.week-team-point.coincident{width:15px;height:15px;background:white;border:2px solid var(--team-ink)}
+.week-cell .week-team-point.coincident+.week-point{width:8px;height:8px;border:0;background:#0b8868;box-shadow:none}
+.week-point.label-below b{bottom:auto;top:calc(100% + 6px)}
+.with-team .week-point b{text-shadow:0 0 3px white,0 0 3px white,0 0 5px white}
+@media(max-width:1000px){
+ .with-team .week-header{align-items:stretch;flex-direction:column;gap:12px}
+ .with-team .week-detail{text-align:left}
+}
+@media(max-width:720px){
+ .with-team .week-readout{flex-direction:column-reverse;align-items:stretch;gap:11px}
+ .with-team .week-detail{gap:3px}
+ .with-team .week-detail span{margin:0}
+ .week-values{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:6px}
+ .week-stat{gap:6px;font-size:12px;padding:7px 8px}
+ .week-stat strong{font-size:18px;margin-left:auto}
+ .week-stat::before{width:7px;height:7px}
+ .with-team .week-plot{height:148px}
+ .week-team-point{height:6.5px;width:6.5px}
+ .week-team-point.coincident{height:12px;width:12px}
+ .week-cell .week-team-point.coincident+.week-point{width:6px;height:6px}
+}
+@media(max-width:395px){
+ .week-stat{padding:6px;gap:4px;font-size:11px}
+ .week-stat strong{font-size:16px}
+}
 @media(max-width:930px){
  .week-cell small.wide-tick{display:none}
  .week-cell small{font-size:11px}
@@ -179,7 +216,7 @@ h1 .avatar{width:46px;height:46px;font-size:16px}
  .week-detail{text-align:left}
  .week-detail b{font-size:12px}
  .week-detail span,.week-header p{font-size:12px;margin-top:2px}
- .week-readout strong{font-size:21px;min-width:55px;padding:6px 8px}
+ .week-readout>strong{font-size:21px;min-width:55px;padding:6px 8px}
  .week-plot{height:124px;margin:28px 0 30px 25px}
  .week-level i{font-size:10px;right:calc(100% + 7px)}
  .week-cell:not([aria-checked=true]) .week-point b{display:none}
