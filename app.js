@@ -1,4 +1,4 @@
-import {compare,day,offset,checkBaseline,checkHistory,monthChoices} from './metrics.js?v=4';
+import {compare,day,offset,checkBaseline,checkHistory,monthChoices,weeklyActivity} from './metrics.js?v=5';
 const $=s=>document.querySelector(s);
 const app=$('#app'), modal=$('#modal');
 const escape=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -35,7 +35,7 @@ function referenceDates(){
 }
 const badge=w=>`<span class="badge ${w.band}">${bands[w.band]}</span>`;
 const avatar=name=>`<span aria-hidden="true" class="avatar a${[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%6}">${escape(name.slice(0,2).toUpperCase())}</span>`;
-let data,from,to,last,result,months,filter='all',selected=null,mode='prs',preset='month',revision=0;
+let data,from,to,last,result,months,weeks,filter='all',selected=null,mode='prs',preset='month',revision=0;
 function locked(msg='') {
   app.innerHTML=`<main class="entry"><section><div class="lock">${icon('lock',26)}</div>
     <h1>Закрытый отчёт</h1><p>Откройте полную ссылку от владельца или вставьте её в поле ниже.</p>
@@ -51,7 +51,7 @@ function locked(msg='') {
 }
 async function start(){
   const rev=++revision;
-  data=null;result=null;selected=null;filter='all';preset='month';modal.close();
+  data=null;result=null;weeks=null;selected=null;filter='all';preset='month';modal.close();
   const key=location.hash.slice(1);
   if(!key)return locked();
   if(!/^[\w-]{43}$/.test(key))return locked('Проверьте, что ссылка скопирована целиком.');
@@ -80,6 +80,7 @@ async function start(){
   catch{ return locked('Данные обновляются. Перезагрузите страницу через минуту.') }
   last=day(data.asOf);
   months=monthChoices(data.since,last);
+  weeks=weeklyActivity(data);
   changePeriod(last.slice(0,7)+'-01',last,'month');
 }
 function changePeriod(a,b,id){
@@ -139,6 +140,81 @@ function summary(){
     <div class="trend"><div class="trend-head">Активные участники по дням<span>За период · ${active}</span></div><div class="bars">${days.map(bar).join('')}</div><output hidden></output></div>
   </section>`;
 }
+function weekText(i){
+  const {from:a,to:b,partial,score,active,people}=weeks[i];
+  const personal=selected?people.get(selected):null;
+  const value=personal?personal.score:score;
+  const info=value==null?'Нет событий':personal
+    ?`${personal.prs} PR · ${personal.reviews} ${plural(personal.reviews,'проверка','проверки','проверок')}`
+    :`${active} ${plural(active,'участник','участника','участников')}`;
+  const label=dates(a,b);
+  return {value,info,label,partial};
+}
+function weekReadout(i){
+  const {value,info,label,partial}=weekText(i);
+  return `<span class="week-detail"><b>${label}${partial?' · неполная неделя':''}</b><span>${info}</span></span>
+    <strong>${num(value)}</strong>`;
+}
+function weeklyChart(){
+  const count=weeks.length;
+  const series=weeks.map((_,i)=>weekText(i));
+  const active=Math.max(0,series.findLastIndex(p=>p.value!=null));
+  const x=i=>(i+.5)*1000/count;
+  const paths=[],fills=[];
+  for(let i=1;i<count;i++){
+    const a=series[i-1],b=series[i];
+    if(a.value==null||b.value==null)continue;
+    const line=`M${x(i-1)} ${100-a.value} L${x(i)} ${100-b.value}`;
+    fills.push(`${line} V100 H${x(i-1)} Z`);
+    paths.push(`<path d="${line}" vector-effect="non-scaling-stroke" ${a.partial||b.partial?'stroke-dasharray="5 5"':''}/>`);
+  }
+  const ticks=[100,75,50,25,0].map(n=>`<span aria-hidden="true" class="week-level ${n===50?'center':''}" style="top:${100-n}%"><i>${n}</i></span>`).join('');
+  const controls=series.map(({value,label,info,partial},i)=>{
+    const shown=i===active;
+    const mark=value==null?'<span class="week-missing">—</span>':
+      `<span class="week-point" style="top:${100-value}%"><b>${num(value)}</b></span>`;
+    const skip=i!==count-1&&(i%3!==0||i>count-3);
+    const description=`${label}${partial?', неполная неделя':''}${value==null?'':', индекс '+num(value)}, ${info}`;
+    return `<button class="week-cell ${partial?'partial':''}" data-week="${i}" role="radio" aria-checked="${shown}" tabindex="${shown?0:-1}" aria-label="${escape(description)}">
+      ${mark}<small class="${skip?'wide-tick':''}">${date(weeks[i].from)}</small></button>`;
+  }).join('');
+  return `<section class="panel weekly" aria-labelledby="week-title">
+    <div class="week-header">
+      <div><h2 id="week-title">${selected?'Индекс по неделям':'Индекс команды по неделям'}</h2>
+        <p>Последние 90 дней · ${dates(weeks[0].from,weeks.at(-1).to)}</p></div>
+      <div class="week-readout" aria-hidden="true">${weekReadout(active)}</div>
+    </div>
+    <div class="week-plot">
+      ${ticks}
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="week-fill" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="#17a57d" stop-opacity=".23"/><stop offset="1" stop-color="#17a57d" stop-opacity=".015"/></linearGradient></defs>
+        <path fill="url(#week-fill)" d="${fills.join(' ')}"/>
+        <g fill="none" stroke="#0c8a6a" stroke-width="2.5" stroke-linecap="round">${paths.join('')}</g>
+      </svg>
+      <div class="week-controls" role="radiogroup" aria-labelledby="week-title">${controls}</div>
+    </div>
+  </section>`;
+}
+function chooseWeek(btn){
+  if(btn.getAttribute('aria-checked')==='true')return;
+  const old=$('.week-cell[aria-checked=true]');
+  old.setAttribute('aria-checked','false');
+  old.tabIndex=-1;
+  btn.setAttribute('aria-checked','true');
+  btn.tabIndex=0;
+  $('.week-readout').innerHTML=weekReadout(Number(btn.dataset.week));
+}
+app.addEventListener('keydown',e=>{
+  const btn=e.target.closest('[data-week]');
+  if(!btn)return;
+  const i=Number(btn.dataset.week);
+  const next={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-1,ArrowDown:i+1,Home:0,End:weeks.length-1}[e.key];
+  if(next==null)return;
+  e.preventDefault();
+  const goal=$('[data-week="'+((next+weeks.length)%weeks.length)+'"]');
+  chooseWeek(goal);
+  goal.focus({preventScroll:true});
+});
 function table(){
   const visible=result.team.filter(w=>filter==='all'||w.band===filter);
   const filters=['all',...Object.keys(bands)].map(k=>{
@@ -150,7 +226,7 @@ function table(){
     <span class="index ${w.band}"><b>${num(w.score)}</b>${delta(w)}<span class="track"><i style="width:${w.score||0}%"></i></span>${badge(w)}</span>
     ${[[w.days.size,'Активных дней'],[w.prs.length,'Создано PR'],[w.reviews.length,'Проверок'],[w.stats.merged,'Принято'],[w.stats.open,'Открыто'],[w.stats.edits,'На правки'],[w.stats.mean,'Строк / PR']].map(([n,label],i)=>`<span class="cell c${i} ${!n?'muted':''}"><small>${label}</small>${num(n)}</span>`).join('')}
     ${icon('right')}</button>`;
-  return `<section class="panel"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active?'Изменение в пунктах к периоду '+previousLabel()+' · Эталон за 90 дней':'За этот период нет событий.'}</p></div><div class="filters">${filters}</div></div>
+  return `<section class="panel roster"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active?'Изменение в пунктах к периоду '+previousLabel()+' · Эталон за 90 дней':'За этот период нет событий.'}</p></div><div class="filters">${filters}</div></div>
     <div class="thead"><span>Разработчик</span><button data-action="help">Индекс и динамика ${icon('sort',14)} ${icon('info',15)}</button><span>Активных<br>дней</span><span>Создано<br>PR</span><span>Проверок<br>чужих PR</span><span>Принято</span><span>Открыто</span><span>На<br>правки</span><span>Строк<br>на PR</span><span></span></div>
     ${visible.map(row).join('')||'<p class="empty">За этот период нет событий.</p>'}
     </section>`;
@@ -158,7 +234,7 @@ function table(){
 function team(){
   const s=result.stats;
   return `<div class="title"><h1>Работа команды</h1>${toolbar()}</div>${summary()}
-    ${table()}<section class="panel more"><h2>Ревью и размер PR</h2>
+    ${weeklyChart()}${table()}<section class="panel more"><h2>Ревью и размер PR</h2>
     ${facts([['Ждут ревью',s.waiting],['Ждут более суток',s.late],['На правки',s.edits],['Переоткрыто',s.reopened],['Строк в среднем',s.mean],['Медиана строк',s.median]])}</section>`;
 }
 function facts(items) {
@@ -199,7 +275,7 @@ function detail(w) {
       </div>
       ${facts([['Активных дней',w.days.size],['Создано PR',s.total],['Проверок',w.reviews.length],['Принято',s.merged],['Открыто',s.open],['Без слияния',s.closed],
         ['Ждут ревью',s.waiting],['Ждут более суток',s.late],['На правки',s.edits],['Переоткрыто',s.reopened],['Строк в среднем',s.mean],['Медиана строк',s.median]])}
-    </section>${list(w)}`;
+    </section>${weeklyChart()}${list(w)}`;
 }
 function render(){
   const w=result.team.find(x=>x.name===selected);
@@ -247,6 +323,7 @@ function help(){
    <h3>3. Динамика</h3>
    <p>Стрелки показывают изменение индекса в пунктах. Сравниваем ${dates(from,to)} с периодом ${previousLabel()}. Прочерк означает, что в одном из периодов нет событий.</p>
    <p>Индекс команды — медиана индексов активных участников каждого периода. Сейчас в расчёте ${result.active}, в прошлом периоде — ${result.comparison.active}.</p>
+   <p>График охватывает последние 90 дней выгрузки. Каждая точка показывает индекс за неделю с понедельника по воскресенье. Пунктир отмечает неполные недели, разрывы — недели без событий.</p>
    <p>Полный месяц сравниваем с предыдущим месяцем, неполный — с теми же числами предыдущего месяца. Для остальных интервалов берём столько же дней перед началом периода.</p>
    <h3>4. Показатели PR</h3>
    <p>PR учитываем по дате создания, проверки — по дате отправки ревью. Статус и размер PR фиксируем на момент выгрузки.</p>
@@ -264,6 +341,7 @@ document.addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   const d=btn.dataset;
+  if(d.week!==undefined){chooseWeek(btn);return}
   if(d.month!==undefined){
     const i=Number(d.month),m=months[i];
     if(!m)return;
@@ -282,7 +360,7 @@ document.addEventListener('click',e=>{
   if(d.action==='back')restore();
   if(d.filter){
     filter=d.filter;
-    $('.panel').outerHTML=table();
+    $('.roster').outerHTML=table();
     $('[data-filter="'+filter+'"]')?.focus({preventScroll:true});
   }
   if(d.who){
@@ -298,6 +376,8 @@ document.addEventListener('click',e=>{
   }
 });
 app.addEventListener('pointerover',e=>{
+  const week=e.target.closest('[data-week]');
+  if(week&&e.pointerType==='mouse'&&!$('.week-cell:focus-visible'))chooseWeek(week);
   const col=e.target.closest('.column'),tip=$('.trend output');
   if(!tip)return;
   tip.hidden=!col;

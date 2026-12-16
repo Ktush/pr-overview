@@ -147,6 +147,25 @@ function median(values){
   const mid=Math.floor(a.length/2);
   return !a.length?null:a.length%2?a[mid]:(a[mid-1]+a[mid])/2;
 }
+// Calendar weeks use the same score as selecting their exact date range.
+export function weeklyActivity(data){
+  const last=day(data.asOf);
+  const first=offset(last,-89);
+  if(data.since>first)throw Error('Incomplete 90-day period');
+  const weeks=[];
+  for(let from=first;from<=last;){
+    const sunday=offset(from,(7-new Date(from).getUTCDay())%7);
+    const to=sunday>last?last:sunday;
+    const {team,active}=aggregate(data,from,to);
+    const people=new Map(team.map(w=>[w.name,{
+      score:w.score,prs:w.prs.length,reviews:w.reviews.length,days:w.days.size
+    }]));
+    weeks.push({from,to,partial:span(from,to)<7||to===last,
+      score:median(team.map(w=>w.score)),active,people});
+    from=offset(to,1);
+  }
+  return weeks;
+}
 export function checkHistory(data){
   const h=data.history;
   if(h?.from!==offset(data.since,-90)||h.to!==offset(data.since,-1)||!Array.isArray(h.people)
