@@ -1,6 +1,23 @@
 const dayMs = 86400000;
 export const day = iso => new Date(Date.parse(iso) + 10800000).toISOString().slice(0,10);
 export const offset = (iso, n) => new Date(Date.parse(iso) + n*dayMs).toISOString().slice(0,10);
+const span=(a,b)=>(Date.parse(b)-Date.parse(a))/dayMs+1;
+const monthStart=d=>d.slice(0,7)+'-01';
+const monthEnd=d=>offset(monthStart(offset(monthStart(d),31)),-1);
+export function monthChoices(first,last){
+  const choices=[];
+  for(let end=last;end>=first;end=offset(monthStart(end),-1)){
+    const start=monthStart(end);
+    choices.push({from:start<first?first:start,to:end,full:start>=first && monthEnd(end)===end});
+  }
+  return choices;
+}
+export function comparisonWindow(from,to,calendar=false){
+  if(!calendar)return {from:offset(from,-span(from,to)),to:offset(from,-1)};
+  const end=offset(monthStart(from),-1);
+  const match=d=>end.slice(0,8)+(d.slice(-2)<end.slice(-2)?d.slice(-2):end.slice(-2));
+  return {from:match(from),to:from===monthStart(from)&&to===monthEnd(to)?end:match(to)};
+}
 
 // Approximate the standard normal CDF and invert it by bisection.
 function cdf(z) {
@@ -110,14 +127,61 @@ export function activity(data, from, to) {
   const active=team.filter(w=>w.raw>0).length;
   return {team,active,daily,stats:totals(created,data.asOf)};
 }
+function scoreFor(raw,length,baseline) {
+  const weekly=raw*7/length;
+  const quantile=percentile(weekly,baseline);
+  return {weekly,quantile,score:indexFor(quantile)};
+}
 export function aggregate(data, from, to) {
   checkBaseline(data.baseline);
   const result=activity(data,from,to);
   for(const who of result.team){
-    who.weekly=who.raw*7/result.daily.size;
-    who.quantile=percentile(who.weekly,data.baseline);
-    who.score=indexFor(who.quantile);
+    Object.assign(who,scoreFor(who.raw,result.daily.size,data.baseline));
     who.band=who.score==null?'none':who.score>=60?'high':who.score<=40?'low':'mid';
   }
   return result;
+}
+
+function median(values){
+  const a=values.filter(n=>n!=null).sort((x,y)=>x-y);
+  const mid=Math.floor(a.length/2);
+  return !a.length?null:a.length%2?a[mid]:(a[mid-1]+a[mid])/2;
+}
+export function checkHistory(data){
+  const h=data.history;
+  if(h?.from!==offset(data.since,-90)||h.to!==offset(data.since,-1)||!Array.isArray(h.people)
+      ||h.people.some(([name,points])=>(name!==null&&typeof name!=='string')||
+        points.length!==90||points.some(p=>!Number.isInteger(p)||p<0||p>6||p===1||p===2)))
+    throw Error('Invalid comparison history');
+}
+function previousScores(data,from,to){
+  const raw=new Map();
+  if(from<data.since){
+    checkHistory(data);
+    if(from<data.history.from)throw Error('Incomplete comparison history');
+    const first=span(data.history.from,from)-1;
+    const end=span(data.history.from,to);
+    for(const [name,days] of data.history.people){
+      const points=days.slice(first,end).reduce((total,p)=>total+p,0);
+      if(points)raw.set(name??Symbol(),points);
+    }
+  }
+  if(to>=data.since){
+    const visible=activity(data,from<data.since?data.since:from,to);
+    for(const w of visible.team)if(w.raw)raw.set(w.name,(raw.get(w.name)||0)+w.raw);
+  }
+  const length=span(from,to);
+  return new Map([...raw].map(([name,points])=>[name,scoreFor(points,length,data.baseline).score]));
+}
+function change(score,previous){
+  return {previous,delta:score==null||previous==null?null:score-previous};
+}
+export function compare(data,from,to,calendar=false){
+  const current=aggregate(data,from,to);
+  const prior=comparisonWindow(from,to,calendar);
+  const before=previousScores(data,prior.from,prior.to);
+  for(const w of current.team)Object.assign(w,change(w.score,before.get(w.name)??null));
+  const score=median(current.team.map(w=>w.score));
+  current.comparison={...prior,score,active:before.size,...change(score,median([...before.values()]))};
+  return current;
 }

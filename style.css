@@ -31,16 +31,39 @@ h2{font-size:22px;letter-spacing:-.04em;line-height:1.25;font-weight:680}
 .seg button,.filters button{border-radius:9px;font-size:13px;height:34px;padding:0 14px;color:#4c615d;white-space:nowrap}
 .seg button:hover,.filters button:hover{background:#f1f6f3}
 .seg [aria-pressed=true],.filters [aria-pressed=true]{background:white;color:var(--green);box-shadow:0 1px 4px #062d2214}
-.outline{background:white;box-shadow:0 1px 2px #00000003;border:1px solid #dce6df;gap:10px;height:42px;padding:0 14px;font-size:13px}
-.outline:hover{border-color:#7ba69c}
+.calendar-nav{display:flex;align-items:center;overflow:hidden;background:white;border:1px solid #dce6df;border-radius:12px;box-shadow:0 1px 2px #00000003}
+.outline{gap:9px;height:40px;padding:0 12px;flex:1;white-space:nowrap;border-radius:0;font-size:13px}
+.calendar-nav .step{height:40px;width:34px;flex-shrink:0}
+.step:first-child svg{transform:rotate(180deg)}
+.step:disabled{color:#b4c2bc;cursor:default}
+.calendar-nav button:enabled:hover{background:#edf5ef}
+.calendar-nav .step:first-child{border-right:1px solid var(--line)}
+.calendar-nav .step:last-child{border-left:1px solid var(--line)}
+.months{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:24px}
+.months button{border:1px solid #d9e4de;border-radius:12px;padding:13px 15px;align-items:flex-start;flex-direction:column;gap:3px}
+.months button:hover{background:#f7faf8}
+.months small{font-size:12px;color:var(--muted);font-weight:460}
+.months button[aria-pressed=true]{background:#eaf8f1;color:#075c45;border-color:#269177}
+#range h3{font-size:15px;border-top:1px solid var(--line);padding-top:20px;margin-bottom:14px}
 .summary,.scorebox{color:#fff;background:var(--green)}
-.summary{display:grid;grid-template-columns:auto 37% minmax(0,1fr);gap:clamp(32px,4.5vw,74px);align-items:center;padding:28px 34px 30px;border-radius:var(--radius);margin-bottom:22px}
+.summary{display:grid;grid-template-columns:minmax(213px,1fr) 32% minmax(0,1.8fr);gap:clamp(28px,3.3vw,54px);align-items:center;padding:28px 34px 30px;border-radius:var(--radius);margin-bottom:22px}
 .over,.numbers span,.trend-head,.trend-head span{font-size:13px;color:#c3d9d4;letter-spacing:0;font-weight:480;white-space:nowrap}
-.over,.numbers span,.dot,.stripe,.numbers,.tabs,.filters button,.return button,.buttons,.seg,.pr-total{display:flex;align-items:center}
+.over,.numbers span,.dot,.stripe,.numbers,.tabs,.filters button,.return button,.buttons,.seg,.value{display:flex;align-items:center}
 .over{gap:7px;font-size:14px}
-.pr-total{align-items:flex-start;flex-direction:column;gap:9px}
-.pr-total strong{font-size:62px;letter-spacing:-.066em;line-height:1;font-weight:620}
-.breakdown{display:flex;flex-direction:column;gap:18px}
+.value{gap:14px;margin:6px 0 8px}
+.value strong{font-size:54px;letter-spacing:-.06em;line-height:1.05;font-weight:620}
+.comparison .over{gap:10px;color:#e6f2ec}
+.comparison .over button:hover{color:var(--lime)}
+.prior{font-size:13px;color:#c6dcd4}
+.delta{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;letter-spacing:-.015em;line-height:1.3;font-weight:650;white-space:nowrap}
+.delta.up{color:#087a57}.delta.down{color:#b0483d}
+.delta.flat,.delta.empty-delta{color:var(--muted)}
+.value .delta{font-weight:600;font-size:14px;line-height:1;padding:8px 10px;border-radius:9px;color:#ebf8f3;background:#ffffff17}
+.value .delta.up{color:var(--lime);background:#bff58620}
+.value .delta.down{color:#ffbaa8;background:#ffa8931a}
+.breakdown{display:flex;flex-direction:column;gap:12px}
+.breakdown .over{font-size:14px}
+.breakdown .over strong{font-size:22px;font-weight:580;line-height:1;letter-spacing:-.04em;color:white;margin-left:auto}
 .stripe{gap:4px;overflow:hidden;border-radius:10px;height:9px;background:#ffffff15}
 .stripe i{height:100%;border-radius:2px}
 .numbers{justify-content:space-between;gap:10px}
@@ -90,8 +113,10 @@ h2{font-size:22px;letter-spacing:-.04em;line-height:1.25;font-weight:680}
 .name strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .avatar{width:35px;height:35px;display:inline-grid;place-items:center;font-size:12px;font-weight:660;border-radius:50%;flex-shrink:0;letter-spacing:-.02em}
 .a0{background:#d8eae7;color:#176056}.a1{background:#fbe6d6;color:#8d5033}.a2{background:#e5e1fb;color:#574898}.a3{background:#def2ce;color:#42662f}.a4{background:#dfeaf7;color:#34598b}.a5{background:#f7e2eb;color:#873d5e}
-.index{gap:12px;margin-right:10px}
-.index b{font-size:21px;letter-spacing:-.04em;font-weight:660;min-width:39px;text-align:left}
+.index{gap:9px;margin-right:10px}
+.index b{font-size:21px;letter-spacing:-.04em;font-weight:660;min-width:35px;text-align:left}
+.index .delta{min-width:38px;justify-content:flex-start}
+.index .track{min-width:38px}
 .track{flex:1;position:relative;height:9px;border-radius:10px;background:#eaf0ed}
 .track i{display:block;border-radius:inherit;background:var(--tone);height:100%}
 .track:after{content:"";position:absolute;width:1px;left:50%;top:-3px;bottom:-3px;background:#5f726d99;box-shadow:0 0 0 1px #ffffff7a}
@@ -117,7 +142,7 @@ h1 .avatar{width:46px;height:46px;font-size:16px}
 .person{margin-bottom:22px}
 .person dl{padding:25px var(--pad)}
 .scorebox{border-radius:var(--radius) var(--radius) 0 0;padding:24px var(--pad);gap:22px}
-.scorebox>div:first-child strong{font-size:46px;line-height:1.2;font-weight:620;letter-spacing:-.055em;vertical-align:middle;margin-right:14px}
+.scorebox .value strong{font-size:46px}
 .formula{border-left:1px solid #ffffff35;padding-left:34px;margin-right:auto;margin-left:4%}
 .formula strong{font-size:24px;letter-spacing:-.04em;font-weight:570;color:var(--lime)}
 .formula p{color:#c3d9d4;font-size:13px}
@@ -167,7 +192,7 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:1240px){
  .wrap{width:95%}:root{--pad:22px}
  .thead,.trow{grid-template-columns:minmax(155px,1.2fr) minmax(242px,2fr) repeat(7,minmax(62px,.5fr)) 15px;gap:5px}
- .index{margin-right:6px;gap:8px}.index .badge{font-size:11px;min-width:102px}
+ .index{margin-right:6px;gap:6px}.index .badge{font-size:11px;min-width:102px}
  .name{gap:8px}.name strong{font-size:13px}
  .summary{gap:30px;padding:26px}
  .filters button{padding:0 8px}
@@ -178,7 +203,8 @@ body:has(dialog[open]){overflow:hidden}
  .c4,.c5,.c6,.thead>span:nth-child(n+7):nth-child(-n+9){display:none}
  .panel-head{align-items:flex-start;flex-direction:column}
  .panel-head p{max-width:none}
- .summary{grid-template-columns:auto 39% minmax(0,1fr);gap:22px}
+ .summary{grid-template-columns:205px 33% minmax(0,1fr);gap:22px}
+ .title{flex-wrap:wrap}.value strong{font-size:48px}
  .trend{padding-left:20px}.trend-head span{display:none}
  .numbers span{font-size:12px}.seg button{padding:0 10px}
  .pline,.phead{grid-template-columns:68px 1fr 99px 137px 135px 15px}
@@ -190,7 +216,7 @@ body:has(dialog[open]){overflow:hidden}
  .summary{grid-template-columns:auto 1fr;gap:22px 9%}
  .trend{grid-column:1/-1;border:none;border-top:1px solid #ffffff2a;padding:18px 0 24px}
  .trend-head span{display:inline}
- .pr-total strong{font-size:54px}
+ .team-score .value strong{font-size:48px}
  .scorebox{flex-wrap:wrap}.formula{margin:0;padding-left:20px}
  .phead{display:none}
  .pline{grid-template-columns:auto 1fr auto auto 20px;gap:10px}
@@ -211,12 +237,20 @@ body:has(dialog[open]){overflow:hidden}
  .period{width:100%;align-items:stretch;flex-direction:column;gap:8px}
  .seg button{flex:auto;padding:0 5px;font-size:12px;height:34px}
  .outline{height:40px}
- .summary{padding:19px var(--pad);gap:16px 6%;margin-bottom:14px}
+ .summary{grid-template-columns:1fr;padding:19px var(--pad);gap:16px;margin-bottom:14px}
+ .team-score{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px}
+ .team-score .value{grid-column:2;grid-row:1/3;margin:0;gap:8px}
+ .team-score .value strong{font-size:36px}
+ .team-score .value .delta{font-size:12px;padding:7px}
+ .team-score .prior{font-size:11.5px}
+ .breakdown{border-top:1px solid #ffffff2a;padding-top:14px;gap:9px}
+ .breakdown .over{font-size:12px}
+ .breakdown .over strong{font-size:20px}
+ .months button{padding:11px 9px;font-size:13px}
  .over{font-size:12px;gap:4px}.over svg{display:none}
- .pr-total{gap:5px}.pr-total strong{font-size:39px}
- .breakdown{gap:10px}.stripe{height:6px}
- .numbers{gap:5px}.numbers b{font-size:22px;margin-top:2px}
- .numbers span{font-size:10.5px;gap:4px}.numbers .dot{width:5px;height:5px}
+ .stripe{height:6px}
+ .numbers{gap:5px}.numbers b{font-size:21px;margin-top:2px}
+ .numbers span{font-size:11.5px;gap:4px}.numbers .dot{width:6px;height:6px}
  .trend{padding-top:14px;padding-bottom:20px}
  .trend-head,.trend-head span{font-size:11.5px}
  .trend output{top:8px}
@@ -232,7 +266,7 @@ body:has(dialog[open]){overflow:hidden}
  .trow{min-height:0;grid-template-columns:1fr 1fr 1fr 1fr 1fr 16px;gap:12px 4px;padding:15px var(--pad);border-top:1px solid var(--line);text-align:left}
  .trow>.name{grid-column:1/5}.name strong{font-size:15px}
  .trow>svg{grid-area:1/6}.avatar{width:31px;height:31px;font-size:11px}
- .index{grid-column:1/-1;margin:0;gap:12px}
+ .index{grid-column:1/-1;margin:0;gap:8px}
  .index b{font-size:19px}.index .badge{text-align:center}
  .cell{font-size:14px}
  .cell small{display:flex;align-items:flex-end;min-height:26px;font-size:10.5px;color:var(--muted);font-weight:450;line-height:1.2;margin-bottom:4px}
@@ -243,7 +277,10 @@ body:has(dialog[open]){overflow:hidden}
  .return{margin:18px 0}.return span{font-size:11px;text-align:right}
  .return button{font-size:12.5px;white-space:nowrap}
  .scorebox{padding:18px var(--pad);gap:14px}
- .scorebox>div:first-child strong{font-size:38px}
+ .scorebox .value strong{font-size:38px}
+ .scorebox .comparison{width:100%}
+ .scorebox .comparison .over{justify-content:space-between}
+ .scorebox>button{display:none}
  .scorebox button{font-size:12px}.formula{order:3;flex-basis:100%;padding:12px 0 0;border:none;border-top:1px solid #ffffff26}
  .formula strong{font-size:21px}.formula p{font-size:12px}
  .person dl{padding:20px var(--pad)}
@@ -256,9 +293,12 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(max-width:395px){
  .seg button{font-size:11px;padding:0 3px}
- .numbers .dot,.trend-head span{display:none}
- .summary{gap:15px 4%}.numbers span{font-size:10px}
- .pr-total strong{font-size:33px}
+ .trend-head span{display:none}
+ .summary{gap:15px}.numbers span{font-size:11px}
+ .team-score .value strong{font-size:31px}
+ .team-score .over{gap:4px}
+ .index b{min-width:30px}.index .delta{min-width:32px;font-size:12px}
+ .index{gap:5px}
  .scorebox button{display:none}
  .cell small{font-size:10px}
 }

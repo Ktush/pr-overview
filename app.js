@@ -1,4 +1,4 @@
-import {aggregate,day,offset,checkBaseline} from './metrics.js?v=3';
+import {compare,day,offset,checkBaseline,checkHistory,monthChoices} from './metrics.js?v=4';
 const $=s=>document.querySelector(s);
 const app=$('#app'), modal=$('#modal');
 const escape=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6,6 +6,14 @@ const num=n=>n==null?'—':n.toLocaleString('ru-RU');
 const plural=(n,a,b,c)=>n%100>=11&&n%100<=14?c:n%10===1?a:n%10>=2&&n%10<=4?b:c;
 const date=(s,options={day:'numeric',month:'short'})=>new Date(s).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',...options}).replace(/\.$/,'');
 const dates=(a,b)=>a===b?date(b):`${a.slice(0,7)===b.slice(0,7)?+a.slice(-2):date(a)} — ${date(b)}`;
+function monthName(day){
+  const label=date(day,{month:'long'});
+  return label[0].toUpperCase()+label.slice(1)+' '+day.slice(0,4);
+}
+function previousLabel(){
+  const {from:a,to:b}=result.comparison;
+  return dates(a,b)+(b.slice(0,4)===to.slice(0,4)?'':' '+b.slice(0,4));
+}
 const stamp=s=>date(s,{day:'numeric',month:'long',year:'numeric'}).replace(' г','')+', '+new Date(s).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})+' мск';
 const paths={
   right:'M9 5l7 7-7 7',left:'M20 12H4m7-7-7 7 7 7',down:'m6 9 6 6 6-6',close:'M6 6l12 12M6 18 18 6',
@@ -27,7 +35,7 @@ function referenceDates(){
 }
 const badge=w=>`<span class="badge ${w.band}">${bands[w.band]}</span>`;
 const avatar=name=>`<span aria-hidden="true" class="avatar a${[...name].reduce((a,c)=>a+c.charCodeAt(0),0)%6}">${escape(name.slice(0,2).toUpperCase())}</span>`;
-let data,from,to,last,result,filter='all',selected=null,mode='prs',preset='month',revision=0;
+let data,from,to,last,result,months,filter='all',selected=null,mode='prs',preset='month',revision=0;
 function locked(msg='') {
   app.innerHTML=`<main class="entry"><section><div class="lock">${icon('lock',26)}</div>
     <h1>Закрытый отчёт</h1><p>Откройте полную ссылку от владельца или вставьте её в поле ниже.</p>
@@ -50,7 +58,7 @@ async function start(){
   app.innerHTML='<div class="entry" role="status">Открываем отчёт…</div>';
   let bytes;
   try{
-    const r=await fetch('./data.enc?v=3',{cache:'no-store',credentials:'omit',redirect:'error'});
+    const r=await fetch('./data.enc?v=4',{cache:'no-store',credentials:'omit',redirect:'error'});
     if(!r.ok)throw Error();
     bytes=new Uint8Array(await r.arrayBuffer());
   }catch{
@@ -68,14 +76,15 @@ async function start(){
     if(rev===revision)locked('Ключ не подошёл. Запросите у владельца актуальную ссылку.');
     return;
   }
-  try{ checkBaseline(data.baseline) }
+  try{ checkBaseline(data.baseline);checkHistory(data) }
   catch{ return locked('Данные обновляются. Перезагрузите страницу через минуту.') }
   last=day(data.asOf);
+  months=monthChoices(data.since,last);
   changePeriod(last.slice(0,7)+'-01',last,'month');
 }
 function changePeriod(a,b,id){
   from=a<data.since?data.since:a;to=b;preset=id;filter='all';
-  result=aggregate(data,from,to);
+  result=compare(data,from,to,id==='month'||id==='calendar');
   if(selected){
     const w=result.team.find(x=>x.name===selected);
     if(!w)selected=null;
@@ -87,8 +96,28 @@ function changePeriod(a,b,id){
 }
 function toolbar(){
   const options=[['7','7 дней'],['14','14 дней'],['30','30 дней'],['month','С начала месяца']];
+  const i=months.findIndex(m=>m.to.slice(0,7)===to.slice(0,7));
+  const label=months[i]?.full && ['month','calendar'].includes(preset)?monthName(to):dates(from,to);
+  const step=(j,side,name)=>`<button data-month="${j}" class="step" ${months[j]?'':'disabled'} aria-label="${name}${months[j]?', '+monthName(months[j].to):''}" title="${name}">${icon(side,15)}</button>`;
   return `<div class="period"><div class="seg">${options.map(([id,label])=>`<button data-preset="${id}" aria-pressed="${preset===id}">${label}</button>`).join('')}</div>
-    <button class="outline" data-action="dates" aria-label="Изменить период, ${dates(from,to)}">${icon('calendar',17)}${dates(from,to)}${icon('down',15)}</button></div>`;
+    <div class="calendar-nav">${step(i+1,'right','Предыдущий месяц')}
+    <button class="outline" data-action="dates" aria-haspopup="dialog" aria-label="Изменить период, ${label}">${icon('calendar',17)}${label}${icon('down',15)}</button>
+    ${step(i-1,'right','Следующий месяц')}</div></div>`;
+}
+function delta(w,unit=false){
+  const n=w.delta;
+  const change=n==null?'empty-delta':n===0?'flat':n>0?'up':'down';
+  const text=n==null?'—':(n>0?'↑ ':n<0?'↓ ':'')+num(Math.abs(n))+(unit?' п.':'');
+  const title=`${previousLabel()} · ${w.previous==null?'без событий':num(w.previous)}. ${n==null?'Нет сравнения':n===0?'Без изменений':(n>0?'Рост':'Снижение')+' на '+num(Math.abs(n))+' п.'}`;
+  return `<span class="delta ${change}" title="${title}" aria-label="${title}">${text}</span>`;
+}
+function comparisonBlock(w,team=false){
+  const previous=w.previous==null?'Без событий':num(w.previous);
+  return `<div class="comparison${team?' team-score':''}">
+    <div class="over">${team?'Индекс команды':'Индекс активности'}${team?`<button data-action="help" aria-label="Как считается индекс команды" title="Медиана индексов активных участников">${icon('info',15)}</button>`:badge(w)}</div>
+    <div class="value"><strong>${num(w.score)}</strong>${delta(w,true)}</div>
+    <div class="prior">${previousLabel()} · ${previous}</div>
+  </div>`;
 }
 function summary(){
   const {stats:s,active,daily}=result;
@@ -102,8 +131,9 @@ function summary(){
       <small>${(i%steps===0&&i<=days.length-1-steps*.6)||i===days.length-1?d.slice(-2)+'.'+d.slice(5,7):''}</small></div>`;
   };
   return `<section class="summary">
-    <div class="pr-total"><div class="over">${icon('pr',18)}Создано PR</div><strong>${num(s.total)}</strong></div>
+    ${comparisonBlock(result.comparison,true)}
     <div class="breakdown">
+    <div class="over">${icon('pr',18)}Создано PR <strong>${num(s.total)}</strong></div>
     <div class="stripe">${['merged','open','closed'].map(k=>`<i class="${k}" style="flex:${s[k]}"></i>`).join('')}</div>
     <div class="numbers">${[['merged','Принято'],['open','Открыто'],['closed','Без слияния']].map(([k,label])=>`<div><span><i class="dot ${k}"></i>${label}</span><b>${num(s[k])}</b></div>`).join('')}</div></div>
     <div class="trend"><div class="trend-head">Активные участники по дням<span>За период · ${active}</span></div><div class="bars">${days.map(bar).join('')}</div><output hidden></output></div>
@@ -117,11 +147,11 @@ function table(){
   }).join('');
   const row=w=>`<button class="trow" data-who="${escape(w.name)}">
     <span class="name">${avatar(w.name)}<strong>${escape(w.name)}</strong></span>
-    <span class="index ${w.band}"><b>${num(w.score)}</b><span class="track"><i style="width:${w.score||0}%"></i></span>${badge(w)}</span>
+    <span class="index ${w.band}"><b>${num(w.score)}</b>${delta(w)}<span class="track"><i style="width:${w.score||0}%"></i></span>${badge(w)}</span>
     ${[[w.days.size,'Активных дней'],[w.prs.length,'Создано PR'],[w.reviews.length,'Проверок'],[w.stats.merged,'Принято'],[w.stats.open,'Открыто'],[w.stats.edits,'На правки'],[w.stats.mean,'Строк / PR']].map(([n,label],i)=>`<span class="cell c${i} ${!n?'muted':''}"><small>${label}</small>${num(n)}</span>`).join('')}
     ${icon('right')}</button>`;
-  return `<section class="panel"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active?'Эталон за 90 дней · '+referenceDates()+' · центр шкалы 50':'За этот период нет событий.'}</p></div><div class="filters">${filters}</div></div>
-    <div class="thead"><span>Разработчик</span><button data-action="help">Индекс активности ${icon('sort',14)} ${icon('info',15)}</button><span>Активных<br>дней</span><span>Создано<br>PR</span><span>Проверок<br>чужих PR</span><span>Принято</span><span>Открыто</span><span>На<br>правки</span><span>Строк<br>на PR</span><span></span></div>
+  return `<section class="panel"><div class="panel-head"><div><h2>Активность разработчиков</h2><p>${result.active?'Изменение в пунктах к периоду '+previousLabel()+' · Эталон за 90 дней':'За этот период нет событий.'}</p></div><div class="filters">${filters}</div></div>
+    <div class="thead"><span>Разработчик</span><button data-action="help">Индекс и динамика ${icon('sort',14)} ${icon('info',15)}</button><span>Активных<br>дней</span><span>Создано<br>PR</span><span>Проверок<br>чужих PR</span><span>Принято</span><span>Открыто</span><span>На<br>правки</span><span>Строк<br>на PR</span><span></span></div>
     ${visible.map(row).join('')||'<p class="empty">За этот период нет событий.</p>'}
     </section>`;
 }
@@ -160,7 +190,7 @@ function detail(w) {
   return `<div class="return"><button data-action="back">${icon('left')}К команде</button><span>${dates(from,to)} · ${result.active} ${plural(result.active,'участник','участника','участников')} с событиями</span></div>
     <div class="title"><h1>${avatar(w.name)}${escape(w.name)}</h1>${toolbar()}</div>
     <section class="person">
-      <div class="scorebox"><div><div class="over">Индекс активности</div><strong>${num(w.score)}</strong>${badge(w)}</div>
+      <div class="scorebox">${comparisonBlock(w)}
       <div class="formula">${w.raw?`<strong>${rate(w.weekly)} ${Number.isInteger(w.weekly)?plural(w.weekly,'балл','балла','баллов'):'балла'} в неделю</strong>
         <p>Баллы за период · 2 × ${w.days.size} + ${w.events} = ${w.raw}</p>
         <p>Темп за неделю · ${w.raw} × 7 / ${result.daily.size} = ${rate(w.weekly)}</p>
@@ -187,7 +217,10 @@ function dialog(title,html){
 }
 function chooseDates(){
   const input=(id,value)=>`<input type="date" required id="${id}" min="${data.since}" max="${last}" value="${value}">`;
-  dialog('Период отчёта',`<form id="range">
+  const buttons=months.map((m,i)=>`<button data-month="${i}" aria-pressed="${['month','calendar'].includes(preset)&&m.from===from&&m.to===to}">
+    <span>${monthName(m.to)}</span><small>${m.full?'Весь месяц':dates(m.from,m.to)}</small></button>`).join('');
+  dialog('Период отчёта',`<div class="months">${buttons}</div><form id="range">
+    <h3>Свой период</h3>
     <div><label>С ${input('from',from)}</label><label>По ${input('to',to)}</label></div>
     <p>Доступны даты с ${date(data.since,{dateStyle:'long'})} по ${date(last,{dateStyle:'long'})} включительно. Время московское.</p>
     <p class="error" role="alert"></p><div class="buttons"><button type="button" data-preset="90">Все 90 дней</button><button class="primary">Применить</button></div></form>`);
@@ -211,7 +244,11 @@ function help(){
    <p>Для каждого темпа в эталоне p — доля результатов ниже него плюс половина доли равных. Между соседними значениями используем линейную интерполяцию.</p>
    <p>Φ⁻¹(p) — квантиль стандартного нормального распределения. Округляем индекс до целого в диапазоне от 0 до 100.</p>
    <div class="legend"><span class="badge low">0–40 · Ниже</span><span class="badge mid">41–59 · На уровне</span><span class="badge high">60–100 · Выше</span></div>
-   <h3>3. Показатели PR</h3>
+   <h3>3. Динамика</h3>
+   <p>Стрелки показывают изменение индекса в пунктах. Сравниваем ${dates(from,to)} с периодом ${previousLabel()}. Прочерк означает, что в одном из периодов нет событий.</p>
+   <p>Индекс команды — медиана индексов активных участников каждого периода. Сейчас в расчёте ${result.active}, в прошлом периоде — ${result.comparison.active}.</p>
+   <p>Полный месяц сравниваем с предыдущим месяцем, неполный — с теми же числами предыдущего месяца. Для остальных интервалов берём столько же дней перед началом периода.</p>
+   <h3>4. Показатели PR</h3>
    <p>PR учитываем по дате создания, проверки — по дате отправки ревью. Статус и размер PR фиксируем на момент выгрузки.</p>
    <p><b>Принято</b> — PR со слиянием. <b>На правки</b> — PR, по которым хотя бы раз запросили изменения. <b>Переоткрыто</b> — число PR, которые открыли повторно.</p>
    <p><b>Ждут ревью</b> — открытые PR с активным запросом ревью, кроме черновиков. Срок ожидания считаем с последнего запроса.</p>
@@ -227,6 +264,13 @@ document.addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   const d=btn.dataset;
+  if(d.month!==undefined){
+    const i=Number(d.month),m=months[i];
+    if(!m)return;
+    modal.close();
+    changePeriod(m.from,m.to,i===0?'month':'calendar');
+    $('[data-action="dates"]').focus({preventScroll:true});
+  }
   if(d.preset){
     modal.close();
     const a=d.preset==='month'?last.slice(0,7)+'-01':offset(last,1-Number(d.preset));
